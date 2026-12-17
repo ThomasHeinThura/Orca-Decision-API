@@ -1,0 +1,27 @@
+services:
+  webhook:
+    build: .
+    image: orca-decision-api:latest
+    command: node src/webhook-server.js
+    # Copy .env.example to .env and replace the placeholder values before starting.
+    env_file: .env
+    environment:
+      # The service defaults to 127.0.0.1, but localhost inside a container is
+      # unreachable through Docker port publishing. Bind inside the container to
+      # all interfaces while the published port below remains localhost-only.
+      DECISION_HTTP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8642:8642"
+    restart: unless-stopped
+
+  # MCP uses stdio. Orca normally starts it directly with node, or with:
+  #   docker run -i --rm --env-file .env orca-decision-api:latest
+  # A compose service can model the same process for testing, but attaching an
+  # MCP client through `docker compose up` is not the normal integration path.
+  # mcp:
+  #   build: .
+  #   image: orca-decision-api:latest
+  #   command: node src/server.js
+  #   env_file: .env
+  #   stdin_open: true
+  #   restart: "no"

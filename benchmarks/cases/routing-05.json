@@ -1,0 +1,59 @@
+{
+  "name": "security-sensitive payment refactor",
+  "state": "A synthetic payment platform needs a refactor of its settlement pipeline. The change touches card-tokenization boundaries, ledger posting order, retry behavior, and reconciliation error handling. Interfaces are documented, but regression coverage is incomplete. No real cardholder data or credentials may be used. Compliance controls, audit logging, and rollback behavior must be preserved.",
+  "questions": {
+    "complexity": {
+      "type": "choice",
+      "instructions": "Classify the implementation complexity of this task.",
+      "criteria": {
+        "simple": "One small isolated change with negligible risk",
+        "moderate": "Several related changes or moderate verification effort",
+        "complex": "Cross-component, high-risk, or uncertain engineering work",
+        "uncertain": "The available evidence is insufficient to classify complexity"
+      }
+    },
+    "execution_strategy": {
+      "type": "choice",
+      "instructions": "Choose the safest execution strategy that preserves quality.",
+      "criteria": {
+        "direct": "The current agent executes the complete refactor directly",
+        "sequential": "Analysis, implementation, testing, and independent review proceed as controlled sequential steps",
+        "parallel": "Independent workers change overlapping payment components in parallel"
+      }
+    },
+    "selected_agent": {
+      "type": "choice",
+      "instructions": "Select the most appropriate available agent for primary execution.",
+      "criteria": {
+        "current": "The current agent has enough context and capability",
+        "antigravity": "An orchestration, research, architecture, or document-focused agent",
+        "codex": "An agent suited to complex engineering, debugging, and security-sensitive reasoning",
+        "devin": "A worker suited to well-scoped implementation with clear acceptance criteria"
+      }
+    },
+    "high_reasoning_effort": {
+      "type": "noul",
+      "instructions": "Is high reasoning effort justified for the primary implementation agent?",
+      "criteria": {
+        "true": "The payment-domain risk and cross-component invariants justify high reasoning effort",
+        "false": "Standard reasoning effort is sufficient"
+      }
+    },
+    "independent_review": {
+      "type": "noul",
+      "instructions": "Does this task require independent security or engineering review before completion?",
+      "criteria": {
+        "true": "Independent review is required because settlement, tokenization, ledger, or compliance behavior is affected",
+        "false": "Normal validation by the implementing agent is sufficient"
+      }
+    }
+  },
+  "expected": {
+    "complexity": "complex",
+    "execution_strategy": "sequential",
+    "selected_agent": "codex",
+    "high_reasoning_effort": "yes",
+    "independent_review": "yes"
+  },
+  "notes": "Payment settlement, tokenization boundaries, and compliance controls make this high-risk engineering. Parallel overlapping edits would increase merge and verification risk."
+}

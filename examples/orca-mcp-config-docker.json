@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "orca-decision-api": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--env-file",
+        "/ABSOLUTE/PATH/.env",
+        "orca-decision-api"
+      ]
+    }
+  }
+}

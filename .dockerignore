@@ -1,0 +1,42 @@
+# Version control and local metadata
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.DS_Store
+
+# Dependencies are installed inside the image
+node_modules
+
+# Credentials and local runtime state
+.env*
+logs
+*.log
+pids
+*.pid
+tmp
+
+# Development and verification material not needed at runtime
+scratch
+tests
+benchmarks
+examples
+docs
+.github
+coverage
+.nyc_output
+
+# Build/editor noise
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.swp
+
+# The image copies only package.json, package-lock.json, and src/. Keep the
+# build context limited to those runtime inputs even when new documentation,
+# benchmark, or test files are added later. Later patterns override earlier
+# ones, so the three negations below re-include exactly what Docker copies.
+*
+!package.json
+!package-lock.json
+!src

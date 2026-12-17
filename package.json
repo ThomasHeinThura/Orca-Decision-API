@@ -1,0 +1,43 @@
+{
+  "name": "orca-decision-api",
+  "version": "0.1.0",
+  "description": "Microsoft Decision 1.1 integration for Orca Desktop and Orca CLI coding agents — MCP server, webhook service, and shared decision-intelligence skill",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "orca-decision-mcp": "src/server.js",
+    "orca-decision-webhook": "src/webhook-server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "start:webhook": "node src/webhook-server.js",
+    "test": "node --test tests/",
+    "test:watch": "node --test --watch tests/",
+    "smoke": "node examples/smoke-test.js"
+  },
+  "keywords": [
+    "orca",
+    "mcp",
+    "model-context-protocol",
+    "microsoft-foundry",
+    "decision-api",
+    "coding-agents",
+    "agent-orchestration",
+    "azure"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThomasHeinThura/Orca-Decision-API.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ThomasHeinThura/Orca-Decision-API/issues"
+  },
+  "homepage": "https://github.com/ThomasHeinThura/Orca-Decision-API#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

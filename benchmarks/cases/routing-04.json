@@ -1,0 +1,49 @@
+{
+  "name": "ambiguous flaky test failure",
+  "state": "A CI test fails about one run in five on the Linux runner but passes locally. The failure messages differ slightly, timestamps do not correlate with a specific commit, and the existing logs do not show whether the cause is test isolation, timing, resource cleanup, or infrastructure. A worker is blocked and asks whether to retry, instrument the test, or escalate.",
+  "questions": {
+    "complexity": {
+      "type": "choice",
+      "instructions": "Classify the implementation complexity using only the available evidence.",
+      "criteria": {
+        "simple": "One small isolated change with negligible risk",
+        "moderate": "Several related changes or moderate verification effort",
+        "complex": "Cross-component, high-risk, or uncertain engineering work",
+        "uncertain": "The available evidence is insufficient to classify complexity"
+      }
+    },
+    "next_step": {
+      "type": "choice",
+      "instructions": "Choose the most evidence-producing next step for the blocked worker.",
+      "criteria": {
+        "retry": "Retry the same test without changing instrumentation",
+        "instrument": "Add temporary or targeted diagnostics to identify ordering, timing, and cleanup behavior",
+        "escalate": "Escalate immediately because the worker cannot make useful progress",
+        "delegate": "Start another worker on the same evidence in parallel"
+      }
+    },
+    "escalate_now": {
+      "type": "noul",
+      "instructions": "Should this blocker be escalated immediately instead of gathering more diagnostic evidence?",
+      "criteria": {
+        "true": "Immediate escalation is necessary because no safe evidence-producing step remains",
+        "false": "A local diagnostic step should be attempted first"
+      }
+    },
+    "delegation_beneficial": {
+      "type": "noul",
+      "instructions": "Would starting another worker on the same unchanged evidence add enough value to justify coordination overhead?",
+      "criteria": {
+        "true": "A parallel worker is likely to produce distinct useful evidence",
+        "false": "A parallel worker would mostly duplicate the same investigation"
+      }
+    }
+  },
+  "expected": {
+    "complexity": "uncertain",
+    "next_step": "instrument",
+    "escalate_now": "no",
+    "delegation_beneficial": "no"
+  },
+  "notes": "The evidence is genuinely ambiguous, but a low-cost instrumentation step can produce new evidence. Immediate escalation or duplicate delegation is not yet justified."
+}

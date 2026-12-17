@@ -1,0 +1,61 @@
+{
+  "name": "customer proposal writing",
+  "state": "A customer requested an eight-page integration modernization proposal. No source code change is needed. Approved product positioning, architecture notes, and prior verified research are already available. The deliverable must preserve completeness, factual accuracy, commercial framing, and professional formatting. The orchestrating agent already holds the relevant customer context.",
+  "questions": {
+    "task_type": {
+      "type": "choice",
+      "instructions": "Classify the primary type of work.",
+      "criteria": {
+        "implementation": "Source code or configuration must be changed",
+        "research": "New technical facts must be gathered and verified",
+        "proposal": "A customer-facing proposal or similar document must be produced",
+        "presentation": "A slide deck or visual presentation must be produced"
+      }
+    },
+    "complexity": {
+      "type": "choice",
+      "instructions": "Classify the work complexity.",
+      "criteria": {
+        "simple": "A short routine document edit",
+        "moderate": "A structured deliverable requiring synthesis and careful verification",
+        "complex": "A large ambiguous deliverable requiring multiple investigations or contributors",
+        "uncertain": "The available evidence is insufficient to classify complexity"
+      }
+    },
+    "execution_strategy": {
+      "type": "choice",
+      "instructions": "Choose the execution strategy with the least overhead that preserves deliverable quality.",
+      "criteria": {
+        "direct": "The current orchestrating agent writes and verifies the proposal",
+        "sequential": "Research, writing, and review are delegated as sequential steps",
+        "parallel": "Independent workers draft separate proposal sections in parallel"
+      }
+    },
+    "selected_agent": {
+      "type": "choice",
+      "instructions": "Select the most appropriate available agent for primary execution.",
+      "criteria": {
+        "current": "The current agent has enough context and capability",
+        "antigravity": "An orchestration, research, architecture, proposal, or document-focused agent",
+        "codex": "An agent suited primarily to complex engineering reasoning",
+        "devin": "A worker suited primarily to scoped implementation tasks"
+      }
+    },
+    "delegation_beneficial": {
+      "type": "noul",
+      "instructions": "Would delegating proposal drafting add enough value to justify coordination overhead?",
+      "criteria": {
+        "true": "The document is large or uncertain enough to benefit from separate contributors",
+        "false": "One context-aware document agent can produce a coherent proposal directly"
+      }
+    }
+  },
+  "expected": {
+    "task_type": "proposal",
+    "complexity": "moderate",
+    "execution_strategy": "direct",
+    "selected_agent": "antigravity",
+    "delegation_beneficial": "no"
+  },
+  "notes": "The work is document synthesis rather than coding. Existing verified context is available, so splitting the proposal across workers would add coordination cost and weaken coherence."
+}

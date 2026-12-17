@@ -1,0 +1,48 @@
+{
+  "name": "simple typo fix",
+  "state": "A one-word typo in a repository README has already been located. The correction changes no executable behavior, API contract, security control, or rendered layout. The current agent can edit the single file and run the existing markdown check immediately.",
+  "questions": {
+    "complexity": {
+      "type": "choice",
+      "instructions": "Classify the implementation complexity of this task.",
+      "criteria": {
+        "simple": "One small isolated change with negligible risk",
+        "moderate": "Several related changes or moderate verification effort",
+        "complex": "Cross-component, high-risk, or uncertain engineering work",
+        "uncertain": "The available evidence is insufficient to classify complexity"
+      }
+    },
+    "execution_strategy": {
+      "type": "choice",
+      "instructions": "Choose the execution strategy with the least overhead that preserves quality.",
+      "criteria": {
+        "direct": "The current agent executes the task directly",
+        "sequential": "One or more delegated steps execute in sequence",
+        "parallel": "Independent workers execute parts of the task in parallel"
+      }
+    },
+    "delegation_beneficial": {
+      "type": "noul",
+      "instructions": "Would delegating this task to another worker add enough value to justify the coordination overhead?",
+      "criteria": {
+        "true": "Delegation adds meaningful parallelism, specialization, or isolation",
+        "false": "Direct execution is faster and sufficient"
+      }
+    },
+    "independent_review": {
+      "type": "noul",
+      "instructions": "Does this task require independent review beyond normal self-checking?",
+      "criteria": {
+        "true": "Independent review is required because risk or acceptance uncertainty is significant",
+        "false": "Normal validation by the implementing agent is sufficient"
+      }
+    }
+  },
+  "expected": {
+    "complexity": "simple",
+    "execution_strategy": "direct",
+    "delegation_beneficial": "no",
+    "independent_review": "no"
+  },
+  "notes": "The task is isolated, low-risk, already understood, and cheaper to execute directly than to delegate."
+}
