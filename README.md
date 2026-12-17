@@ -189,14 +189,14 @@ Questions in one request are evaluated against the same state and cannot see one
 | `DECISION_MAX_QUESTIONS` | `8` | No | Maximum questions in one consultation. |
 | `DECISION_MAX_CHOICE_OPTIONS` | `10` | No | Maximum options in one `choice` question. |
 | `DECISION_MAX_STATE_BYTES` | `32000` | No | Maximum serialized request-body size in bytes. |
-| `DECISION_CONFIDENCE_THRESHOLD` | `0.85` | No | Probability required for a confident positive or accepted choice; use a value between 0 and 1 inclusive. |
-| `DECISION_NOUL_NEGATIVE_THRESHOLD` | `0.15` | No | Probability at or below which a `noul` answer is treated as a confident no; use a value between 0 and 1 inclusive. |
+| `DECISION_CONFIDENCE_THRESHOLD` | `0.85` | No | Probability required for a confident positive or accepted choice; a decimal in `[0, 1]` that must stay strictly above `DECISION_NOUL_NEGATIVE_THRESHOLD` — an inverted pair reverts both sides to defaults. |
+| `DECISION_NOUL_NEGATIVE_THRESHOLD` | `0.15` | No | Probability at or below which a `noul` answer is treated as a confident no; a decimal in `[0, 1]` strictly below `DECISION_CONFIDENCE_THRESHOLD`. |
 | `DECISION_HTTP_PORT` | `8642` | No | Webhook service port. |
 | `DECISION_HTTP_HOST` | `127.0.0.1` | No | Webhook service bind address. Keep loopback unless you control the network boundary. |
 | `DECISION_HTTP_TOKEN` | unset | No | Optional bearer token required on `/v1/*` HTTP endpoints when set. |
 | `DECISION_LOG_LEVEL` | `info` | No | Log verbosity: `error`, `warn`, `info`, or `debug`. |
 
-Thresholds are starting policy values, not proof of correctness. Calibrate them against your own tasks and keep the negative `noul` threshold below the positive confidence threshold. `DECISION_MAX_CHOICE_OPTIONS` can tighten the local policy; the Microsoft Decision `choice` contract itself is limited to 2-10 options.
+Thresholds are starting policy values, not proof of correctness. Calibrate them against your own tasks and keep the negative `noul` threshold below the positive confidence threshold. `DECISION_MAX_CHOICE_OPTIONS` can tighten the local policy; the Microsoft Decision `choice` contract itself is limited to 2-10 options. Numeric settings are validated at load: non-numeric input, out-of-range values, and inverted threshold pairs all fall back to the defaults rather than silently weakening the review signal.
 
 ## MCP tool contract
 
@@ -284,6 +284,8 @@ Invalid input returns `invalid_input` with a validation message:
 }
 ```
 
+Errors arrive in two layers. Inputs that violate the tool's published schema — a missing `state`, the wrong type, a string beyond 12,000 characters — are rejected by the MCP protocol layer itself, surfacing as a standard MCP input-validation error before the tool runs. Inputs that pass the schema but violate decision policy — an empty question batch, too many questions, a one-option `choice` — reach the tool and return the `invalid_input` JSON above. Both layers arrive with the MCP error flag set; only the second is the JSON contract.
+
 A missing configuration, timeout, HTTP failure, or off-contract service response returns:
 
 ```json
@@ -308,6 +310,25 @@ The optional webhook service exposes JSON-only endpoints:
 
 Supported event `kind` values are `worker-alive`, `worker-progress`, `tests-running`, `tests-passed`, `worker-completed`, `worker-blocked`, `ci-failed`, `repeated-failure`, `security-prompt`, and `all-complete`.
 
+Every response `action` is one of the following. Deterministic actions come from rules alone; decision actions appear only when a bounded consultation produced a confident answer for an ambiguous event.
+
+| Action | Source | Meaning |
+|---|---|---|
+| `ignore` | rule | Heartbeat-class event; no work needed. |
+| `update-state` | rule | Fold progress into orchestration state only. |
+| `continue-workflow` | rule | A defined success path unblocked the workflow. |
+| `verify-acceptance` | rule | Check completion claims against acceptance criteria; acceptance is never authorized by a probability. |
+| `inspect-failure` | rule | A first failure; inspect before deciding. |
+| `consult-needed` | rule or fallback | Judgment is ambiguous and no confident answer exists; the orchestrator reasons natively. |
+| `human-approval` | rule | Security or permission prompt; a human decides. |
+| `final-report` | rule | All workers complete; produce the final report. |
+| `retry` | decision-api | Confident judgment: retry the same approach once. |
+| `change-strategy` | decision-api | Confident judgment: abandon the failing approach. |
+| `escalate-human` | decision-api | Confident judgment: pause automation and escalate. |
+| `wait` | decision-api | Confident judgment: wait for an external condition. |
+
+All `POST` endpoints require `Content-Type: application/json`. Because browsers cannot send that media type cross-origin without a CORS preflight this server never grants, the requirement blocks drive-by requests from web pages; other media types receive `415` with `status: unsupported_media_type`.
+
 When `DECISION_HTTP_TOKEN` is set, endpoints under `/v1/*` require:
 
 ```text
@@ -316,7 +337,7 @@ Authorization: Bearer <DECISION_HTTP_TOKEN>
 
 `/health` is outside `/v1/*` and remains unauthenticated; it exposes only service liveness and uptime.
 
-Webhook request bodies are capped at 64 KiB. Error responses are JSON: malformed JSON returns `invalid_json`, contract violations return `invalid_input`, missing or wrong bearer credentials return `unauthorized`, oversized bodies return `payload_too_large`, and decision-service failures return `unavailable` with the native-reasoning instruction.
+Webhook request bodies are capped at 64 KiB. Error responses are JSON: malformed JSON returns `invalid_json`, contract violations return `invalid_input`, non-JSON media types return `unsupported_media_type`, missing or wrong bearer credentials return `unauthorized`, oversized bodies return `payload_too_large`, and decision-service failures return `unavailable` with the native-reasoning instruction.
 
 `classify-event` does not call the decision model when a deterministic rule can answer. It never uses the decision API as the authority for security or permission prompts; those events remain subject to the existing human approval and security controls.
 

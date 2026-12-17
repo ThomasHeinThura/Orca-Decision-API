@@ -243,3 +243,81 @@ test("usage is passed through without transformation", async () => {
 
   assert.deepStrictEqual(result.usage, payload.usage);
 });
+
+test("invalid input raises DecisionInputError even when credentials are missing", async () => {
+  // Input validation runs before configuration checks, so a malformed call on
+  // an unconfigured instance is an input error, never an availability error.
+  const transport = jsonFetch(successfulPayload());
+  const client = createDecisionClient(baseConfig({ endpoint: undefined, apiKey: undefined }), {
+    fetchImpl: transport.fetchImpl,
+  });
+  await assertRejectsInstance(client.consult("", validQuestions()), DecisionInputError, /state must be/);
+  await assertRejectsInstance(client.consult("state", {}), DecisionInputError, /at least 1 question/);
+  assert.equal(transport.calls.length, 0);
+});
+
+test("state longer than 12000 characters raises DecisionInputError", async () => {
+  const transport = jsonFetch(successfulPayload());
+  const client = createDecisionClient(baseConfig(), { fetchImpl: transport.fetchImpl });
+  await assertRejectsInstance(client.consult("x".repeat(12001), validQuestions()), DecisionInputError, /1-12000/);
+  assert.equal(transport.calls.length, 0);
+});
+
+test("an http endpoint is refused before any fetch", async () => {
+  const transport = jsonFetch(successfulPayload());
+  const client = createDecisionClient(baseConfig({ endpoint: "http://foundry.example.test" }), {
+    fetchImpl: transport.fetchImpl,
+  });
+  await assertRejectsInstance(client.consult("state", validQuestions()), DecisionUnavailableError, /https/);
+  assert.equal(transport.calls.length, 0);
+});
+
+test("fetch is called with redirects refused and a timeout signal", async () => {
+  const transport = jsonFetch(successfulPayload());
+  const client = createDecisionClient(baseConfig(), { fetchImpl: transport.fetchImpl });
+  await client.consult("state", validQuestions());
+  assert.equal(transport.calls.length, 1);
+  const { options } = transport.calls[0];
+  assert.equal(options.redirect, "error");
+  assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(options.signal.aborted, false);
+});
+
+test("a hanging request aborts after timeoutMs and surfaces unavailable", async () => {
+  const transport = recordingFetch((url, options) => {
+    return new Promise((resolvePromise, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("The operation was aborted");
+        error.name = "AbortError";
+        reject(error);
+      });
+    });
+  });
+  const client = createDecisionClient(baseConfig({ timeoutMs: 25 }), { fetchImpl: transport.fetchImpl });
+  const started = Date.now();
+  await assertRejectsInstance(client.consult("state", validQuestions()), DecisionUnavailableError, /request failed/);
+  assert.ok(Date.now() - started < 1000, "abort must happen promptly, not hang");
+  assert.equal(transport.calls.length, 1);
+});
+
+test("extra undeclared question fields are stripped from the request body", async () => {
+  const transport = jsonFetch(successfulPayload());
+  const client = createDecisionClient(baseConfig(), { fetchImpl: transport.fetchImpl });
+  const questions = validQuestions();
+  questions.route.unexpectedField = "must not reach Foundry";
+  await client.consult("state", questions);
+  const sent = JSON.parse(transport.calls[0].options.body);
+  assert.equal(sent.questions.route.unexpectedField, undefined);
+  assert.deepEqual(Object.keys(sent.questions.route).sort(), ["criteria", "instructions", "type"]);
+});
+
+test("answers arrays and prototype-keyed responses are rejected as off-contract", async () => {
+  for (const bad of [
+    { answers: [] },
+    { answers: { route: { type: "choice", choice: "focused", probabilities: [0.9, 0.1] } } },
+  ]) {
+    const transport = jsonFetch(bad);
+    const client = createDecisionClient(baseConfig(), { fetchImpl: transport.fetchImpl });
+    await assertRejectsInstance(client.consult("state", validQuestions()), DecisionUnavailableError, /off contract/);
+  }
+});

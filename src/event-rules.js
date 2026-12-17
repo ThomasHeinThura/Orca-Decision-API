@@ -80,10 +80,13 @@ export function classifyEventDeterministic({ kind, text } = {}) {
     case "tests-passed":
       return { action: "continue-workflow", reason: "passing tests unblock the workflow", needsJudgment: false };
     case "worker-completed":
+      // Acceptance is verified by running the acceptance checks, never by
+      // judging the worker's self-report: a probability cannot authorize
+      // completion, so this transition stays deterministic.
       return {
         action: "verify-acceptance",
-        reason: "completion claims warrant checking acceptance criteria",
-        needsJudgment: true,
+        reason: "completion claims are checked against acceptance criteria",
+        needsJudgment: false,
       };
     case "worker-blocked":
       return {

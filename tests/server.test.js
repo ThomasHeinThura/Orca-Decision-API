@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { DecisionInputError, DecisionUnavailableError } from "../src/decision-client.js";
+import { createDecisionClient, DecisionInputError, DecisionUnavailableError } from "../src/decision-client.js";
 import { buildServer, createConsultHandler } from "../src/server.js";
 
 const unavailablePayload = {
@@ -215,7 +215,37 @@ test("buildServer exposes exactly one consult tool over the MCP protocol", async
   const answers = {
     route: { type: "choice", choice: "focused", probability: 0.9, needsReview: false },
   };
-  const decisionClient = { consult: async () => ({ answers, usage: { input_tokens: 5 }, latencyMs: 1 }) };
+  // End-to-end wiring: the real decision client with a stubbed fetch, so
+  // validation, request serialization, and response parsing all participate.
+  const fetchImpl = async (url, init) => {
+    const sent = JSON.parse(init.body);
+    assert.equal(url, "https://decision.test/providers/microsoft/v1/systemone");
+    assert.equal(sent.model, "Decision-1.1");
+    return {
+      ok: true,
+      json: async () => ({
+        answers: {
+          route: { type: "choice", choice: "focused", probabilities: { focused: 0.9, broad: 0.1 } },
+        },
+        usage: { input_tokens: 5 },
+      }),
+    };
+  };
+  const decisionClient = createDecisionClient(
+    {
+      endpoint: "https://decision.test",
+      apiKey: "test-key",
+      entraToken: undefined,
+      deploymentName: "Decision-1.1",
+      timeoutMs: 5000,
+      maxQuestions: 8,
+      maxChoiceOptions: 10,
+      maxStateBytes: 32000,
+      confidenceThreshold: 0.85,
+      noulNegativeThreshold: 0.15,
+    },
+    { fetchImpl },
+  );
   const server = buildServer(decisionClient, logger);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
@@ -241,13 +271,37 @@ test("buildServer exposes exactly one consult tool over the MCP protocol", async
     assert.equal(tool.inputSchema.properties.questions.propertyNames.maxLength, 80);
 
     const result = await mcpClient.callTool({ name: "consult", arguments: validInput() });
-    assert.deepStrictEqual(result, textResult({ status: "success", answers, latencyMs: 1 }, false));
+    assert.equal(result.isError, false);
+    const successPayload = JSON.parse(result.content[0].text);
+    assert.equal(successPayload.status, "success");
+    assert.deepStrictEqual(successPayload.answers, answers);
+    assert.equal(typeof successPayload.latencyMs, "number");
 
+    // Layer 1 — MCP protocol schema violations (empty state) never reach the
+    // handler: the SDK itself returns a plain-text validation error result.
     const invalid = await mcpClient.callTool({
       name: "consult",
       arguments: { ...validInput(), state: "" },
     });
     assert.equal(invalid.isError, true);
+    assert.match(invalid.content[0].text, /Input validation error/);
+    assert.ok(!invalid.content[0].text.startsWith("{"), "schema errors are MCP text, not contract JSON");
+
+    // Layer 2 — semantic violations that pass the schema (one-option choice)
+    // reach the handler and produce the documented invalid_input JSON.
+    const semantic = await mcpClient.callTool({
+      name: "consult",
+      arguments: {
+        state: "valid state",
+        questions: {
+          route: { type: "choice", instructions: "pick", criteria: { only: "one option" } },
+        },
+      },
+    });
+    assert.equal(semantic.isError, true);
+    const semanticPayload = JSON.parse(semantic.content[0].text);
+    assert.equal(semanticPayload.status, "invalid_input");
+    assert.match(semanticPayload.error, /choice needs at least 2 options/);
   } finally {
     await mcpClient.close();
     await server.close();

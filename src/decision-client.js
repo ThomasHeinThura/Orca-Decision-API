@@ -49,17 +49,14 @@ export function createDecisionClient(config, options = {}) {
   async function consult(state, questions) {
     const started = Date.now();
 
-    if (!hasCredentials(config)) {
-      throw new DecisionUnavailableError(
-        "missing configuration: set AZURE_ENDPOINT plus AZURE_API_KEY or AZURE_ENTRA_TOKEN",
-      );
+    // Input validation runs before any configuration check, so malformed
+    // input is reported as invalid_input even on an unconfigured instance
+    // instead of being misclassified as an availability failure.
+    if (typeof state !== "string" || state.length < 1 || state.length > 12000) {
+      throw new DecisionInputError("state must be a string of 1-12000 characters");
     }
 
-    if (typeof state !== "string" || state.length < 1) {
-      throw new DecisionInputError("state must be a non-empty string");
-    }
-
-    const problems = validateQuestions(questions, config);
+    const { problems, questions: validQuestions } = validateQuestions(questions, config);
     if (problems.length > 0) {
       throw new DecisionInputError(problems.join("; "));
     }
@@ -67,12 +64,26 @@ export function createDecisionClient(config, options = {}) {
     const body = JSON.stringify({
       model: config.deploymentName,
       state,
-      questions,
+      questions: validQuestions,
     });
 
     if (Buffer.byteLength(body) > config.maxStateBytes) {
       throw new DecisionInputError(
         `decision request too large: ${Buffer.byteLength(body)} bytes exceeds ${config.maxStateBytes}`,
+      );
+    }
+
+    if (!hasCredentials(config)) {
+      throw new DecisionUnavailableError(
+        "missing configuration: set AZURE_ENDPOINT plus AZURE_API_KEY or AZURE_ENTRA_TOKEN",
+      );
+    }
+
+    // Credentials must never travel in cleartext or leak to a redirect target.
+    // Azure Foundry endpoints are always HTTPS, so fail closed on anything else.
+    if (!config.endpoint.startsWith("https://")) {
+      throw new DecisionUnavailableError(
+        "AZURE_ENDPOINT must use https:// — refusing to send credentials to an insecure endpoint",
       );
     }
 
@@ -89,6 +100,9 @@ export function createDecisionClient(config, options = {}) {
         method: "POST",
         headers,
         body,
+        // `api-key` is a custom header that fetch does not strip on cross-origin
+        // redirects, so redirects are refused outright instead of followed.
+        redirect: "error",
         signal: AbortSignal.timeout(config.timeoutMs),
       });
     } catch (error) {
@@ -108,7 +122,7 @@ export function createDecisionClient(config, options = {}) {
 
     let answers;
     try {
-      answers = parseAnswers(data, questions, config);
+      answers = parseAnswers(data, validQuestions, config);
     } catch (error) {
       throw new DecisionUnavailableError(`decision response off contract: ${error.message}`, error);
     }

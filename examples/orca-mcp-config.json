@@ -3,7 +3,7 @@
     "orca-decision-api": {
       "command": "/ABSOLUTE/PATH/TO/node",
       "args": [
-        "/ABSOLUTE/PATH/TO/orca-decision-api/src/server.js"
+        "/ABSOLUTE/PATH/TO/Orca-Decision-API/src/server.js"
       ],
       "env": {
         "AZURE_ENDPOINT": "https://your-resource.services.ai.azure.com",

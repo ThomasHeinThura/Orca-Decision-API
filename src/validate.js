@@ -53,28 +53,38 @@ const probability = z.number().min(0).max(1);
 
 /**
  * Validate question shape plus policy limits that zod cannot express alone.
- * Returns a list of human-readable problems; empty means valid.
+ * Returns the human-readable problems (empty means valid) alongside the
+ * zod-stripped question objects that are safe to forward to Foundry.
  *
  * @param {Record<string, unknown>} questions
  * @param {{ maxQuestions: number, maxChoiceOptions: number }} limits
- * @returns {string[]}
+ * @returns {{ problems: string[], questions: Record<string, object> }}
  */
 export function validateQuestions(questions, limits) {
-  const problems = [];
+  const empty = { problems: ["questions must be an object of named questions"], questions: {} };
   if (questions === null || typeof questions !== "object" || Array.isArray(questions)) {
-    return ["questions must be an object of named questions"];
+    return empty;
   }
+  const problems = [];
+  const normalized = Object.create(null);
   const entries = Object.entries(questions);
   if (entries.length < 1) problems.push("at least 1 question is required");
   if (entries.length > limits.maxQuestions) {
     problems.push(`at most ${limits.maxQuestions} questions per consultation`);
   }
   for (const [name, raw] of entries) {
+    if (name.length < 1 || name.length > 80) {
+      problems.push(`question name must be 1-80 characters (got ${name.length})`);
+      continue;
+    }
     const parsed = questionSchema.safeParse(raw);
     if (!parsed.success) {
       problems.push(`question "${name}": ${parsed.error.issues[0]?.message ?? "invalid question"}`);
       continue;
     }
+    // Forward only the zod-stripped question object, so undeclared fields a
+    // caller attached never reach the Foundry request body.
+    normalized[name] = parsed.data;
     if (parsed.data.type === "choice") {
       const count = Object.keys(parsed.data.criteria).length;
       if (count < 2) problems.push(`question "${name}": choice needs at least 2 options`);
@@ -83,7 +93,7 @@ export function validateQuestions(questions, limits) {
       }
     }
   }
-  return problems;
+  return { problems, questions: normalized };
 }
 
 export class DecisionResponseError extends Error {
@@ -103,15 +113,27 @@ export class DecisionResponseError extends Error {
  * @returns {Record<string, object>} normalized answers keyed by question name
  */
 export function parseAnswers(data, questions, thresholds) {
-  if (data === null || typeof data !== "object" || typeof data.answers !== "object" || data.answers === null) {
+  if (
+    data === null ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    typeof data.answers !== "object" ||
+    data.answers === null ||
+    Array.isArray(data.answers)
+  ) {
     throw new DecisionResponseError("response has no answers object");
   }
   const rawAnswers = data.answers;
   const normalized = Object.create(null);
 
   for (const [name, question] of Object.entries(questions)) {
+    // JSON.parse output still carries Object.prototype, so a missing answer
+    // named like "constructor" would resolve through the prototype chain.
+    if (!Object.hasOwn(rawAnswers, name)) {
+      throw new DecisionResponseError(`missing answer for question "${name}"`);
+    }
     const answer = rawAnswers[name];
-    if (answer === null || typeof answer !== "object") {
+    if (answer === null || typeof answer !== "object" || Array.isArray(answer)) {
       throw new DecisionResponseError(`missing answer for question "${name}"`);
     }
     if (answer.type !== question.type) {
@@ -124,7 +146,12 @@ export function parseAnswers(data, questions, thresholds) {
         throw new DecisionResponseError(`answer "${name}" selected an unknown option`);
       }
       const probabilities = answer.probabilities;
-      const top = probability.safeParse(probabilities?.[selected]);
+      if (probabilities === null || typeof probabilities !== "object" || Array.isArray(probabilities)) {
+        throw new DecisionResponseError(`answer "${name}" has no probabilities object`);
+      }
+      const top = probability.safeParse(
+        Object.hasOwn(probabilities, selected) ? probabilities[selected] : undefined,
+      );
       if (!top.success) {
         throw new DecisionResponseError(`answer "${name}" has no valid probability for the selected option`);
       }

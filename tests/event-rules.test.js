@@ -35,7 +35,7 @@ const EXPECTED = {
   "worker-progress": { action: "update-state", needsJudgment: false },
   "tests-running": { action: "update-state", needsJudgment: false },
   "tests-passed": { action: "continue-workflow", needsJudgment: false },
-  "worker-completed": { action: "verify-acceptance", needsJudgment: true },
+  "worker-completed": { action: "verify-acceptance", needsJudgment: false },
   "worker-blocked": { action: "consult-needed", needsJudgment: true },
   "repeated-failure": { action: "consult-needed", needsJudgment: true },
   "security-prompt": { action: "human-approval", needsJudgment: false },

@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Microsoft Decision 1.1 integration for Orca Desktop and Orca CLI coding agents — MCP server, webhook service, and shared decision-intelligence skill",
   "license": "Apache-2.0",
+  "files": [
+    "src/",
+    "skills/",
+    "examples/",
+    "LICENSE",
+    "README.md"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"

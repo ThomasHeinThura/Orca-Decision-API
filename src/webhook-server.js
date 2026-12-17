@@ -58,16 +58,6 @@ const CONSULT_TEMPLATES = Object.freeze({
       wait: "Wait for an external condition to change before acting.",
     },
   },
-  "worker-completed": {
-    question: "completion_verdict",
-    instructions:
-      "A worker claims completion. Judge the evidence against the acceptance criteria and choose the verdict.",
-    options: {
-      "accept-completion": "Evidence shows acceptance criteria are met; accept the completion.",
-      "request-rework": "Evidence shows gaps against the acceptance criteria; send the worker back.",
-      "escalate-human": "The evidence is too ambiguous; a human must verify acceptance.",
-    },
-  },
   "ci-failed": {
     question: "ci_response",
     instructions: "The CI failure repeats. Choose the best orchestrator response.",
@@ -347,6 +337,18 @@ export function createWebhookServer({ config, client, logger }) {
     if (method !== "GET" && method !== "POST") {
       sendJson(res, 405, { status: "method_not_allowed" }, { Allow: "GET, POST" });
       return;
+    }
+
+    // Loopback services are reachable from any web page the operator opens.
+    // Browsers cannot send application/json cross-origin without a CORS
+    // preflight, which this server never grants, so requiring it blocks
+    // drive-by form posts while costing real clients nothing.
+    if (method === "POST") {
+      const contentType = req.headers["content-type"] ?? "";
+      if (!contentType.toLowerCase().startsWith("application/json")) {
+        sendJson(res, 415, { status: "unsupported_media_type" });
+        return;
+      }
     }
 
     if (method === "GET" && pathname === "/health") {

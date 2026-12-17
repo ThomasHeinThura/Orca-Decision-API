@@ -28,5 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test and smoke-test commands.
 - Initial architecture, security, roadmap, contribution, and licensing documentation.
 
+### Security
+
+- Foundry endpoints must use `https://`; insecure endpoints are refused before any credential is sent, and HTTP redirects are never followed so credentials cannot leak to a redirect target.
+- Webhook `POST` endpoints require `Content-Type: application/json`, blocking cross-origin browser simple-request CSRF against the loopback service; other media types return `415 unsupported_media_type`.
+- Numeric environment settings are strictly parsed and range-validated; invalid values, non-integer input, and inverted confidence/`noul` threshold pairs fall back to safe defaults instead of silently disabling `needsReview` enforcement.
+- Question input is validated before credential configuration is consulted, whitespace-only credentials are treated as absent, and undeclared question fields are stripped from the forwarded request body.
+- Worker completion acceptance is deterministic by design: `worker-completed` always yields `verify-acceptance`, because a probability cannot authorize accepting a self-reported completion claim.
+- CI workflow runs with least-privilege `contents: read` token permissions.
+
 [Unreleased]: https://github.com/ThomasHeinThura/Orca-Decision-API/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/ThomasHeinThura/Orca-Decision-API/releases/tag/v0.1.0

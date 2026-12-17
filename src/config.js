@@ -16,20 +16,40 @@ const DEFAULTS = {
   logLevel: "info",
 };
 
-function intFromEnv(env, name, fallback) {
+/**
+ * Strict numeric parsing: unlike parseFloat, Number() rejects trailing
+ * garbage ("85%"), hex strings, and empty input, so a mistyped value falls
+ * back to the default instead of being silently misread.
+ */
+function strictNumber(raw) {
+  if (typeof raw !== "string") return NaN;
+  const trimmed = raw.trim();
+  if (trimmed === "") return NaN;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : NaN;
+}
+
+function intFromEnv(env, name, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
   const raw = env[name];
-  if (raw === undefined || raw === "") return fallback;
-  const value = Number.parseInt(raw, 10);
-  if (Number.isNaN(value) || value < 0) return fallback;
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = strictNumber(raw);
+  if (!Number.isInteger(value) || value < min || value > max) return fallback;
   return value;
 }
 
-function floatFromEnv(env, name, fallback) {
+function floatFromEnv(env, name, fallback, { min = 0, max = 1 } = {}) {
   const raw = env[name];
-  if (raw === undefined || raw === "") return fallback;
-  const value = Number.parseFloat(raw);
-  if (Number.isNaN(value)) return fallback;
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = strictNumber(raw);
+  if (Number.isNaN(value) || value < min || value > max) return fallback;
   return value;
+}
+
+/** Whitespace-only credentials are treated as absent. */
+function trimmedSecret(raw) {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return trimmed === "" ? undefined : trimmed;
 }
 
 /**
@@ -56,22 +76,32 @@ function floatFromEnv(env, name, fallback) {
  * @returns {DecisionConfig}
  */
 export function loadConfig(env = process.env) {
-  const endpoint = env.AZURE_ENDPOINT?.replace(/\/+$/, "") || undefined;
+  const endpoint = trimmedSecret(env.AZURE_ENDPOINT)?.replace(/\/+$/, "") || undefined;
+  const confidenceThreshold = floatFromEnv(env, "DECISION_CONFIDENCE_THRESHOLD", DEFAULTS.confidenceThreshold);
+  const noulNegativeThreshold = floatFromEnv(env, "DECISION_NOUL_NEGATIVE_THRESHOLD", DEFAULTS.noulNegativeThreshold);
+  // The review signal is only meaningful while noul-negative sits strictly
+  // below confidence. An inverted pair (even one produced by overriding a
+  // single side) would make every noul resolve confidently negative, so the
+  // whole pair falls back to defaults rather than disabling needsReview.
+  const thresholdsSane = noulNegativeThreshold < confidenceThreshold;
   return {
     endpoint,
-    apiKey: env.AZURE_API_KEY || undefined,
-    entraToken: env.AZURE_ENTRA_TOKEN || undefined,
-    deploymentName: env.DEPLOYMENT_NAME || DEFAULTS.deploymentName,
-    timeoutMs: intFromEnv(env, "DECISION_TIMEOUT_MS", DEFAULTS.timeoutMs),
-    maxQuestions: intFromEnv(env, "DECISION_MAX_QUESTIONS", DEFAULTS.maxQuestions),
-    maxChoiceOptions: intFromEnv(env, "DECISION_MAX_CHOICE_OPTIONS", DEFAULTS.maxChoiceOptions),
-    maxStateBytes: intFromEnv(env, "DECISION_MAX_STATE_BYTES", DEFAULTS.maxStateBytes),
-    confidenceThreshold: floatFromEnv(env, "DECISION_CONFIDENCE_THRESHOLD", DEFAULTS.confidenceThreshold),
-    noulNegativeThreshold: floatFromEnv(env, "DECISION_NOUL_NEGATIVE_THRESHOLD", DEFAULTS.noulNegativeThreshold),
-    httpPort: intFromEnv(env, "DECISION_HTTP_PORT", DEFAULTS.httpPort),
-    httpHost: env.DECISION_HTTP_HOST || DEFAULTS.httpHost,
-    httpToken: env.DECISION_HTTP_TOKEN || undefined,
-    logLevel: env.DECISION_LOG_LEVEL || DEFAULTS.logLevel,
+    apiKey: trimmedSecret(env.AZURE_API_KEY),
+    entraToken: trimmedSecret(env.AZURE_ENTRA_TOKEN),
+    deploymentName: env.DEPLOYMENT_NAME?.trim() || DEFAULTS.deploymentName,
+    timeoutMs: intFromEnv(env, "DECISION_TIMEOUT_MS", DEFAULTS.timeoutMs, { min: 1, max: 2_147_483_647 }),
+    maxQuestions: intFromEnv(env, "DECISION_MAX_QUESTIONS", DEFAULTS.maxQuestions, { min: 1 }),
+    // The System One contract allows 2-10 options per choice question, so
+    // values outside that range fall back rather than clipping, which would
+    // hide the misconfiguration.
+    maxChoiceOptions: intFromEnv(env, "DECISION_MAX_CHOICE_OPTIONS", DEFAULTS.maxChoiceOptions, { min: 2, max: 10 }),
+    maxStateBytes: intFromEnv(env, "DECISION_MAX_STATE_BYTES", DEFAULTS.maxStateBytes, { min: 1 }),
+    confidenceThreshold: thresholdsSane ? confidenceThreshold : DEFAULTS.confidenceThreshold,
+    noulNegativeThreshold: thresholdsSane ? noulNegativeThreshold : DEFAULTS.noulNegativeThreshold,
+    httpPort: intFromEnv(env, "DECISION_HTTP_PORT", DEFAULTS.httpPort, { min: 0, max: 65535 }),
+    httpHost: env.DECISION_HTTP_HOST?.trim() || DEFAULTS.httpHost,
+    httpToken: trimmedSecret(env.DECISION_HTTP_TOKEN),
+    logLevel: env.DECISION_LOG_LEVEL?.trim() || DEFAULTS.logLevel,
   };
 }
 

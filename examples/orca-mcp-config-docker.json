@@ -1,13 +1,13 @@
 {
   "mcpServers": {
     "orca-decision-api": {
-      "command": "docker",
+      "command": "/ABSOLUTE/PATH/TO/docker",
       "args": [
         "run",
         "-i",
         "--rm",
         "--env-file",
-        "/ABSOLUTE/PATH/.env",
+        "/ABSOLUTE/PATH/TO/Orca-Decision-API/.env",
         "orca-decision-api"
       ]
     }

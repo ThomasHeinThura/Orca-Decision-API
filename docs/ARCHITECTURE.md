@@ -115,7 +115,8 @@ The service distinguishes caller input problems from service availability proble
 
 | Condition | Agent-facing status | Intended agent behavior |
 |---|---|---|
-| Invalid state or question contract | `invalid_input` | Fix the call or continue without decision assistance. |
+| Input violating the tool's MCP schema (wrong types, oversized state) | MCP protocol input-validation error, plain text | Fix the call shape; the tool never ran. |
+| Input passing the schema but violating decision policy (empty batch, too many questions, one-option choice) | `invalid_input` | Fix the call or continue without decision assistance. |
 | Missing endpoint or credential | `unavailable` | Continue with native reasoning. |
 | Timeout, network failure, or non-2xx Foundry response | `unavailable` | Continue with native reasoning. |
 | Response is not valid JSON or does not match the requested schema | `unavailable` | Continue with native reasoning. |

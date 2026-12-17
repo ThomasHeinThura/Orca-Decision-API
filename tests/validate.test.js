@@ -36,17 +36,17 @@ function parseOne(question, answer, probabilityThresholds = thresholds) {
 }
 
 test("validateQuestions accepts a valid batch of all three question types", () => {
-  assert.deepStrictEqual(validateQuestions(validQuestions(), limits), []);
+  assert.deepStrictEqual(validateQuestions(validQuestions(), limits).problems, []);
 });
 
 test("validateQuestions rejects too many questions", () => {
-  assert.deepStrictEqual(validateQuestions(validQuestions(), { ...limits, maxQuestions: 2 }), [
+  assert.deepStrictEqual(validateQuestions(validQuestions(), { ...limits, maxQuestions: 2 }).problems, [
     "at most 2 questions per consultation",
   ]);
 });
 
 test("validateQuestions rejects an empty question batch", () => {
-  assert.deepStrictEqual(validateQuestions({}, limits), ["at least 1 question is required"]);
+  assert.deepStrictEqual(validateQuestions({}, limits).problems, ["at least 1 question is required"]);
 });
 
 test("validateQuestions rejects a choice question with only one option", () => {
@@ -57,7 +57,7 @@ test("validateQuestions rejects a choice question with only one option", () => {
       criteria: { focused: "A small, tightly scoped change" },
     },
   };
-  assert.deepStrictEqual(validateQuestions(questions, limits), [
+  assert.deepStrictEqual(validateQuestions(questions, limits).problems, [
     'question "route": choice needs at least 2 options',
   ]);
 });
@@ -69,7 +69,7 @@ test("validateQuestions rejects a choice question with eleven options", () => {
   const questions = {
     route: { type: "choice", instructions: "Choose the implementation route", criteria },
   };
-  assert.deepStrictEqual(validateQuestions(questions, limits), [
+  assert.deepStrictEqual(validateQuestions(questions, limits).problems, [
     'question "route": choice allows at most 10 options',
   ]);
 });
@@ -78,7 +78,7 @@ test("validateQuestions rejects a score question with only one criterion", () =>
   const questions = {
     complexity: { type: "score", instructions: "Rate implementation complexity", criteria: ["simple"] },
   };
-  const problems = validateQuestions(questions, limits);
+  const problems = validateQuestions(questions, limits).problems;
   assert.equal(problems.length, 1);
   assert.match(problems[0], /^question "complexity": /);
 });
@@ -260,4 +260,58 @@ test("parseAnswers throws when a score is outside the question scale", () => {
       },
     );
   }
+});
+
+test("parseAnswers rejects arrays for the answers object", () => {
+  const questions = validQuestions();
+  assert.throws(
+    () => parseAnswers({ answers: [] }, questions, { confidenceThreshold: 0.85, noulNegativeThreshold: 0.15 }),
+    DecisionResponseError,
+  );
+});
+
+test("parseAnswers never resolves missing answers through the prototype chain", () => {
+  const questions = { constructor: { type: "noul", instructions: "Is this done?" } };
+  assert.throws(
+    () => parseAnswers({ answers: {} }, questions, { confidenceThreshold: 0.85, noulNegativeThreshold: 0.15 }),
+    (error) => {
+      assert.ok(error instanceof DecisionResponseError);
+      assert.match(error.message, /missing answer/);
+      return true;
+    },
+  );
+});
+
+test("parseAnswers rejects an array in place of choice probabilities", () => {
+  const questions = validQuestions();
+  assert.throws(
+    () =>
+      parseAnswers(
+        { answers: { route: { type: "choice", choice: "focused", probabilities: [0.9, 0.1] } } },
+        questions,
+        { confidenceThreshold: 0.85, noulNegativeThreshold: 0.15 },
+      ),
+    (error) => {
+      assert.ok(error instanceof DecisionResponseError);
+      assert.match(error.message, /probabilities object/);
+      return true;
+    },
+  );
+});
+
+test("validateQuestions rejects question names outside 1-80 characters", () => {
+  const tooLong = "n".repeat(81);
+  const questions = { [tooLong]: { type: "noul", instructions: "x" } };
+  const { problems } = validateQuestions(questions, limits);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /1-80 characters/);
+});
+
+test("validateQuestions returns stripped question objects", () => {
+  const questions = validQuestions();
+  questions.route.extraField = "must be stripped";
+  const { problems, questions: stripped } = validateQuestions(questions, limits);
+  assert.deepStrictEqual(problems, []);
+  assert.equal(stripped.route.extraField, undefined);
+  assert.deepStrictEqual(Object.keys(stripped.route).sort(), ["criteria", "instructions", "type"]);
 });

@@ -57,8 +57,8 @@ async function main() {
 
   const status = await request("/v1/status");
   expectJson(status, "GET /v1/status");
-  if (status.response.status !== 200) {
-    throw new Error(`GET /v1/status expected HTTP 200, got HTTP ${status.response.status}`);
+  if (status.response.status !== 200 || status.body?.status !== "ok") {
+    throw new Error(`GET /v1/status expected HTTP 200 with status ok, got HTTP ${status.response.status}`);
   }
   const configured = status.body?.configured === true;
   pass(`status endpoint reachable; configured=${configured} deployment=${status.body?.deployment ?? "unknown"}`);
@@ -83,13 +83,19 @@ async function main() {
     body: JSON.stringify(consultPayload),
   });
 
-  if (consult.response.status === 503 || consult.body?.status === "unavailable") {
+  // The JSON contract is verified before the graceful-degradation branch, so
+  // an HTML 503 page from a proxy or an off-contract response cannot pass.
+  expectJson(consult, "POST /v1/consult");
+
+  if (consult.response.status === 503) {
+    if (consult.body?.status !== "unavailable" || typeof consult.body?.instruction !== "string" || consult.body.instruction.length === 0) {
+      throw new Error("POST /v1/consult returned 503 without the unavailable contract body");
+    }
     pass("decision service unavailable — credentials missing or endpoint down");
     pass("smoke test passed: service degrades gracefully by design");
     return;
   }
 
-  expectJson(consult, "POST /v1/consult");
   if (consult.response.status !== 200 || consult.body?.status !== "success") {
     throw new Error(`POST /v1/consult expected success or graceful unavailable, got HTTP ${consult.response.status}`);
   }

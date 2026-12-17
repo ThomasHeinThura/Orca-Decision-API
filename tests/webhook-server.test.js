@@ -357,10 +357,12 @@ test("classify-event ci-failed with repetition keywords consults", async () => {
   assert.equal(consultCalls.length, 1);
 });
 
-test("classify-event worker-completed consults for acceptance judgment", async () => {
+test("classify-event worker-completed never consults and stays verify-acceptance", async () => {
+  // Completion acceptance is deterministic by design: a probability must
+  // never authorize accepting a worker's self-reported completion claim.
   consultImpl = (state, questions) => {
     const answers = {};
-    for (const [name, question] of Object.entries(questions)) {
+    for (const [name] of Object.entries(questions)) {
       answers[name] = { type: "choice", choice: "accept-completion", probability: 0.99, needsReview: false };
     }
     return { answers, usage: undefined, latencyMs: 2 };
@@ -369,8 +371,10 @@ test("classify-event worker-completed consults for acceptance judgment", async (
     method: "POST",
     body: { kind: "worker-completed", text: "feature done, all acceptance criteria evidence attached" },
   });
-  assert.equal(res.json.source, "decision-api");
-  assert.equal(res.json.action, "accept-completion");
+  assert.equal(res.json.action, "verify-acceptance");
+  assert.equal(res.json.source, "rule");
+  assert.equal(res.json.needsJudgment, false);
+  assert.equal(consultCalls.length, 0);
 });
 
 test("classify-event needsJudgment without credentials stays a pure rule decision", async () => {
@@ -435,17 +439,29 @@ test("classify-event non-string or missing text gets 400", async () => {
 // ---------- cross-cutting ----------
 
 test("malformed JSON gets 400 invalid_json", async () => {
-  const res = await api("/v1/consult", { method: "POST", rawBody: "{not json" });
+  const res = await api("/v1/consult", { method: "POST", rawBody: "{not json", headers: { "content-type": "application/json" } });
   assert.equal(res.status, 400);
   assert.deepEqual(res.json, { status: "invalid_json" });
 
-  const classify = await api("/v1/classify-event", { method: "POST", rawBody: ";;;" });
+  const classify = await api("/v1/classify-event", { method: "POST", rawBody: ";;;", headers: { "content-type": "application/json" } });
   assert.equal(classify.status, 400);
   assert.deepEqual(classify.json, { status: "invalid_json" });
 });
 
+test("POST without application/json content-type gets 415", async () => {
+  const form = await api("/v1/consult", { method: "POST", rawBody: "state=x", headers: { "content-type": "application/x-www-form-urlencoded" } });
+  assert.equal(form.status, 415);
+  assert.deepEqual(form.json, { status: "unsupported_media_type" });
+
+  const noHeader = await api("/v1/consult", { method: "POST", rawBody: "{\"state\":\"x\",\"questions\":{}}" });
+  assert.equal(noHeader.status, 415);
+
+  const textPlain = await api("/v1/classify-event", { method: "POST", rawBody: "kind=x", headers: { "content-type": "text/plain" } });
+  assert.equal(textPlain.status, 415);
+});
+
 test("empty body on a JSON endpoint gets 400 invalid_json", async () => {
-  const res = await api("/v1/consult", { method: "POST", rawBody: "" });
+  const res = await api("/v1/consult", { method: "POST", rawBody: "", headers: { "content-type": "application/json" } });
   assert.equal(res.status, 400);
   assert.equal(res.json.status, "invalid_json");
 });
@@ -453,7 +469,7 @@ test("empty body on a JSON endpoint gets 400 invalid_json", async () => {
 test("body over 64 KiB gets 413 payload_too_large", async () => {
   const big = JSON.stringify({ kind: "worker-alive", text: "x".repeat(70 * 1024) });
   assert.ok(Buffer.byteLength(big) > 64 * 1024);
-  const res = await api("/v1/classify-event", { method: "POST", rawBody: big });
+  const res = await api("/v1/classify-event", { method: "POST", rawBody: big, headers: { "content-type": "application/json" } });
   assert.equal(res.status, 413);
   assert.deepEqual(res.json, { status: "payload_too_large" });
   assert.equal(consultCalls.length, 0);
@@ -489,5 +505,131 @@ test("every response carries application/json content type", async () => {
   ];
   for (const res of responses) {
     assert.match(res.contentType, /application\/json/, `status ${res.status} missing json content type`);
+  }
+});
+
+// ---------- log privacy ----------
+
+test("webhook logs carry metadata only, never content or credentials", async () => {
+  const lines = [];
+  const recordingLogger = {
+    error: (fields) => lines.push({ level: "error", fields }),
+    warn: (fields) => lines.push({ level: "warn", fields }),
+    info: (fields) => lines.push({ level: "info", fields }),
+    debug: (fields) => lines.push({ level: "debug", fields }),
+  };
+  const SECRETS = {
+    state: "confidential customer migration context xyzzy",
+    instructions: "secret scoring rubric plugh",
+    apiKey: "test-api-key-never-logged",
+    token: TEST_TOKEN,
+  };
+  const config = makeConfig();
+  const client = {
+    async consult() {
+      return {
+        answers: { route: { type: "choice", choice: "focused", probability: 0.95, needsReview: false } },
+        usage: { input_tokens: 5 },
+        latencyMs: 2,
+      };
+    },
+  };
+  const instance = createWebhookServer({ config, client, logger: recordingLogger });
+  await new Promise((resolvePromise, rejectPromise) => {
+    instance.once("error", rejectPromise);
+    instance.listen(0, "127.0.0.1", resolvePromise);
+  });
+  const privacyPort = instance.address().port;
+  try {
+    // a successful consult, a failed consult, and a classify-event all log
+    const post = (path, body) =>
+      fetch(`http://127.0.0.1:${privacyPort}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${TEST_TOKEN}` },
+        body: JSON.stringify(body),
+      });
+    const questions = {
+      route: {
+        type: "choice",
+        instructions: SECRETS.instructions,
+        criteria: { focused: "small change", broad: "big change" },
+      },
+    };
+    await post("/v1/consult", { state: SECRETS.state, questions });
+    client.consult = async () => {
+      throw new DecisionUnavailableError("offline");
+    };
+    await post("/v1/consult", { state: SECRETS.state, questions });
+    await post("/v1/classify-event", { kind: "worker-blocked", text: `blocked on ${SECRETS.state}` });
+  } finally {
+    await stopServer(instance);
+  }
+  assert.ok(lines.length >= 3, `expected log lines, got ${lines.length}`);
+  const serialized = JSON.stringify(lines);
+  assert.ok(!serialized.includes(SECRETS.state), "state text leaked into logs");
+  assert.ok(!serialized.includes(SECRETS.instructions), "instructions leaked into logs");
+  assert.ok(!serialized.includes(SECRETS.apiKey), "api key leaked into logs");
+  assert.ok(!serialized.includes(SECRETS.token), "bearer token leaked into logs");
+  assert.ok(!serialized.includes("focused"), "answer content leaked into logs");
+  // allowed metadata keys only
+  const allowedKeys = new Set(["event", "outcome", "latencyMs", "questionCount", "errorName", "kind", "action", "source"]);
+  for (const { fields } of lines) {
+    for (const key of Object.keys(fields)) {
+      assert.ok(allowedKeys.has(key), `unexpected log field: ${key}`);
+    }
+  }
+});
+
+// ---------- end-to-end wiring through the real decision client ----------
+
+test("webhook consult wired to the real decision client round-trips through fetch", async () => {
+  const { createDecisionClient } = await import("../src/decision-client.js");
+  const fetchCalls = [];
+  const fetchImpl = async (url, init) => {
+    fetchCalls.push({ url, init });
+    return {
+      ok: true,
+      json: async () => ({
+        answers: { route: { type: "choice", choice: "focused", probabilities: { focused: 0.9, broad: 0.1 } } },
+        usage: { input_tokens: 7 },
+      }),
+    };
+  };
+  const config = makeConfig();
+  const realClient = createDecisionClient(config, { fetchImpl });
+  const instance = createWebhookServer({ config, client: realClient, logger: nullLogger });
+  await new Promise((resolvePromise, rejectPromise) => {
+    instance.once("error", rejectPromise);
+    instance.listen(0, "127.0.0.1", resolvePromise);
+  });
+  const wiredPort = instance.address().port;
+  try {
+    const res = await fetch(`http://127.0.0.1:${wiredPort}/v1/consult`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${TEST_TOKEN}` },
+      body: JSON.stringify({
+        state: "wired end to end",
+        questions: {
+          route: {
+            type: "choice",
+            instructions: "Choose the implementation route",
+            criteria: { focused: "small change", broad: "big change" },
+          },
+        },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.status, "success");
+    assert.equal(json.answers.route.choice, "focused");
+    assert.equal(json.answers.route.probability, 0.9);
+    assert.equal(json.answers.route.needsReview, false);
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].url, "https://foundry.example.invalid/providers/microsoft/v1/systemone");
+    const sent = JSON.parse(fetchCalls[0].init.body);
+    assert.equal(sent.model, "Decision-1.1");
+    assert.equal(sent.state, "wired end to end");
+  } finally {
+    await stopServer(instance);
   }
 });
