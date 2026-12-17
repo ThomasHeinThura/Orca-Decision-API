@@ -20,10 +20,10 @@ command -v node
 
 The `env` object shows the required keys so the schema is visible. Prefer entering real credential values in Orca's private environment settings instead of saving them in a shared or committed JSON file.
 
-`orca-mcp-config-docker.json` is equivalent for a containerized server. Build the image first:
+`orca-mcp-config-docker.json` is equivalent for a containerized server. Pull the prebuilt image first (or build it locally with the same tag):
 
 ```bash
-docker build -t orca-decision-api .
+docker pull ghcr.io/thomasheinthura/orca-decision-api:latest
 ```
 
 Then replace `/ABSOLUTE/PATH/TO/Orca-Decision-API/.env` with the path to a local `.env` file. The `-i` flag is required because MCP uses standard input and output.

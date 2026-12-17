@@ -260,11 +260,17 @@ The worker should treat the block as coordination context, not as proof that ver
 
 Docker is optional. Use it only when you want the MCP server packaged as a container.
 
-Build the image:
+A prebuilt multi-arch image is published to the GitHub Container Registry for every release. Pull it:
+
+```bash
+docker pull ghcr.io/thomasheinthura/orca-decision-api:latest
+```
+
+Contributors modifying the source build locally instead:
 
 ```bash
 cd /ABSOLUTE/PATH/TO/Orca-Decision-API
-docker build -t orca-decision-api .
+docker build -t ghcr.io/thomasheinthura/orca-decision-api .
 ```
 
 Copy `.env.example` to `.env` and replace the placeholder values with the Foundry configuration. `.env` is excluded by `.gitignore`.
@@ -288,7 +294,7 @@ Register this MCP configuration in Orca, replacing the paths:
         "--rm",
         "--env-file",
         "/ABSOLUTE/PATH/TO/Orca-Decision-API/.env",
-        "orca-decision-api"
+        "ghcr.io/thomasheinthura/orca-decision-api"
       ]
     }
   }

@@ -8,7 +8,7 @@
         "--rm",
         "--env-file",
         "/ABSOLUTE/PATH/TO/Orca-Decision-API/.env",
-        "orca-decision-api"
+        "ghcr.io/thomasheinthura/orca-decision-api:latest"
       ]
     }
   }

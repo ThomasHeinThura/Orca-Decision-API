@@ -367,22 +367,31 @@ Omit the `Authorization` header only when `DECISION_HTTP_TOKEN` is not configure
 
 Docker is a convenience, not a requirement.
 
-Build the image:
+A prebuilt multi-arch image (`linux/amd64` and `linux/arm64`) is published to the GitHub Container Registry on every release:
 
 ```bash
-docker build -t orca-decision-api .
+docker pull ghcr.io/thomasheinthura/orca-decision-api:latest
+```
+
+Versioned tags (`0.1.0`, `0.1`) pin a release; `latest` tracks the most recent one.
+
+Run the webhook service after creating `.env`; the compose file requires it through `env_file`:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Compose reuses the pulled image without rebuilding. Contributors working from source build instead with `docker compose up --build` or:
+
+```bash
+docker build -t ghcr.io/thomasheinthura/orca-decision-api .
 ```
 
 Run the MCP server with stdio passthrough:
 
 ```bash
-docker run -i --rm --env-file .env orca-decision-api
-```
-
-Run the webhook service after creating `.env`; the compose file requires it through `env_file`:
-
-```bash
-docker compose up
+docker run -i --rm --env-file .env ghcr.io/thomasheinthura/orca-decision-api
 ```
 
 The compose service is named `webhook` and publishes the HTTP service on `127.0.0.1:8642` by default. Inside the container it binds to `0.0.0.0` so Docker port publishing can reach it; the host-side published address remains loopback-only.
