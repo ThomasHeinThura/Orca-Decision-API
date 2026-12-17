@@ -72,8 +72,8 @@ MCP input schema
   | 2. enforce outer tool contract
   v
 decision client
-  | 3. check configuration, validate questions,
-  |    serialize model/state/questions, enforce byte cap
+  | 3. validate state and questions, enforce byte cap,
+  |    then check configuration
   v
 Microsoft Foundry
   | 4. evaluate typed questions against the same state
@@ -92,12 +92,12 @@ Detailed behavior:
 
 1. An agent calls `consult` with a short state and up to `DECISION_MAX_QUESTIONS` questions (default 8).
 2. The MCP schema requires a non-empty state of at most 12,000 characters and a questions object whose names are 1-80 characters.
-3. The decision client checks that `AZURE_ENDPOINT` and one credential are present. Missing configuration is an availability failure, not an input error.
-4. Each question is validated:
+3. Each question is validated before any configuration check, so malformed input is reported as invalid input even on an unconfigured instance rather than being misclassified as an availability failure:
    - `choice`: criteria object with 2-10 options by default;
    - `noul`: yes/no instructions with optional true/false criteria;
    - `score`: 2-10 level descriptions ordered low to high.
-5. The client serializes `model`, `state`, and `questions`. The serialized body is limited by `DECISION_MAX_STATE_BYTES` (default 32,000 bytes).
+4. The client serializes `model`, `state`, and the zod-stripped questions. The serialized body is limited by `DECISION_MAX_STATE_BYTES` (default 32,000 bytes).
+5. Only then does the client check that `AZURE_ENDPOINT` and one credential are present. Missing configuration is an availability failure, not an input error.
 6. The client sends one request to `{AZURE_ENDPOINT}/providers/microsoft/v1/systemone` with either the `api-key` header or an Entra `Authorization: Bearer` header.
 7. The request is aborted after `DECISION_TIMEOUT_MS` (default 5,000 ms). There is no automatic retry in the initial design.
 8. The response parser requires an `answers` object containing every requested question name, with the same question type and in-range output.

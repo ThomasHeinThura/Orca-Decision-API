@@ -20,8 +20,9 @@ const DEFAULTS = {
 
 /**
  * Strict numeric parsing: unlike parseFloat, Number() rejects trailing
- * garbage ("85%"), hex strings, and empty input, so a mistyped value falls
- * back to the default instead of being silently misread.
+ * garbage ("85%") and empty input, so a mistyped value falls back to the
+ * default instead of being silently misread. Hex input ("0x10") does parse,
+ * but the finite/integer range checks still bound it to a safe value.
  */
 function strictNumber(raw) {
   if (typeof raw !== "string") return NaN;

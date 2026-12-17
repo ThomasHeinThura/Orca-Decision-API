@@ -26,7 +26,7 @@ The `env` object shows the required keys so the schema is visible. Prefer enteri
 docker build -t orca-decision-api .
 ```
 
-Then replace `/ABSOLUTE/PATH/.env` with the path to a local `.env` file. The `-i` flag is required because MCP uses standard input and output.
+Then replace `/ABSOLUTE/PATH/TO/Orca-Decision-API/.env` with the path to a local `.env` file. The `-i` flag is required because MCP uses standard input and output.
 
 ## Webhook examples
 
