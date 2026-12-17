@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { createLogger, loadConfig } from "./config.js";
+import { createLogger, loadConfig, loadEnvFile } from "./config.js";
 import { createDecisionClient, DecisionInputError } from "./decision-client.js";
 import { questionSchema } from "./validate.js";
 
@@ -127,6 +127,7 @@ function isDirectRun() {
 }
 
 async function main() {
+  loadEnvFile();
   const config = loadConfig();
   const logger = createLogger(config.logLevel);
   try {

@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test and smoke-test commands.
 - Initial architecture, security, roadmap, contribution, and licensing documentation.
 
+### Added
+
+- Automatic `.env` loading at server startup, resolved from the module location rather than the working directory, with injected environment variables taking precedence — MCP registration in Orca is a single paste, and secrets stay out of the host's server configuration.
+
 ### Security
 
 - Foundry endpoints must use `https://`; insecure endpoints are refused before any credential is sent, and HTTP redirects are never followed so credentials cannot leak to a redirect target.

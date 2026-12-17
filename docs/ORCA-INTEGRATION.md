@@ -98,7 +98,9 @@ Example only — do not copy these paths unless they match your machine:
 }
 ```
 
-After adding the server, configure its private environment values in Orca:
+The server automatically loads the `.env` file sitting next to its `package.json` (resolved from the module location, never the working directory), so if you already created `.env` while preparing the configuration, registration is complete — nothing else to paste. Variables you set in Orca's private environment always win over the file, which makes the UI the right place for machine-specific overrides.
+
+If you prefer not to use a `.env` file, configure the private environment values in Orca instead:
 
 ```text
 AZURE_ENDPOINT=https://<your-resource>.services.ai.azure.com

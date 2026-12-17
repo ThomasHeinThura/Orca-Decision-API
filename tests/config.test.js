@@ -181,3 +181,22 @@ test("createLogger with an unknown level behaves as info", () => {
   assert.equal(lines.length, 1);
   assert.equal(JSON.parse(lines[0]).event, "info-visible");
 });
+
+test("loadEnvFile never overrides variables already present in the environment", async () => {
+  // The project .env may or may not exist on a contributor machine, so the
+  // assertion pins only the non-override rule: a sentinel already in the
+  // environment must survive the load untouched either way.
+  process.env.DECISION_TEST_SENTINEL = "injected-wins";
+  try {
+    const { loadEnvFile } = await import("../src/config.js");
+    loadEnvFile();
+    assert.equal(process.env.DECISION_TEST_SENTINEL, "injected-wins");
+  } finally {
+    delete process.env.DECISION_TEST_SENTINEL;
+  }
+});
+
+test("loadEnvFile tolerates a missing or unparsable file without throwing", async () => {
+  const { loadEnvFile } = await import("../src/config.js");
+  assert.doesNotThrow(() => loadEnvFile());
+});

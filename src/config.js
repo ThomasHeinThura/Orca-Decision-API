@@ -2,6 +2,8 @@
  * Central configuration, loaded from environment variables.
  * No secrets are ever logged or returned from status endpoints.
  */
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 
 const DEFAULTS = {
   deploymentName: "Decision-1.1",
@@ -133,4 +135,36 @@ export function createLogger(level = "info") {
     info: (fields) => write("info", fields),
     debug: (fields) => write("debug", fields),
   };
+}
+
+/**
+ * Merge variables from the project `.env` file into `process.env` without
+ * overriding anything already set. Explicitly injected environment always
+ * wins: Orca's private server environment, Docker `--env-file` injection,
+ * or a shell export each take precedence over the file.
+ *
+ * The file is resolved relative to this module (the repository root), never
+ * the process working directory, so MCP hosts spawning the server from any
+ * directory get identical behavior. A missing or unreadable file is not an
+ * error: configuration simply falls through to the injected environment.
+ */
+export function loadEnvFile() {
+  const envPath = new URL("../.env", import.meta.url);
+  let text;
+  try {
+    text = readFileSync(envPath, "utf8");
+  } catch {
+    return;
+  }
+  let parsed;
+  try {
+    parsed = parseEnv(text);
+  } catch {
+    return;
+  }
+  for (const [key, value] of Object.entries(parsed)) {
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
 }

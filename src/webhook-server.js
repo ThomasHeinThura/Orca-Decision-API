@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadConfig, hasCredentials, createLogger } from "./config.js";
+import { loadConfig, hasCredentials, createLogger, loadEnvFile } from "./config.js";
 import { createDecisionClient, DecisionInputError } from "./decision-client.js";
 import { consultInputSchema } from "./validate.js";
 import { classifyEventDeterministic, EVENT_KINDS } from "./event-rules.js";
@@ -410,6 +410,7 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
+  loadEnvFile();
   const config = loadConfig();
   const logger = createLogger(config.logLevel);
   const client = createDecisionClient(config);

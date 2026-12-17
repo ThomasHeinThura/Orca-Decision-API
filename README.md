@@ -179,6 +179,8 @@ Questions in one request are evaluated against the same state and cannot see one
 
 ## Configuration
 
+Both servers load variables from the process environment, then fill any gaps from a `.env` file next to `package.json` — resolved from the module location, never the working directory, so MCP hosts spawning the server from anywhere behave identically. Injected environment variables always win over the file. In Docker the file is not copied into the image; `--env-file` injection supplies the environment instead.
+
 | Variable | Default | Required | Description |
 |---|---:|---|---|
 | `AZURE_ENDPOINT` | none | Yes | Foundry resource endpoint, without the `/providers/...` path. Trailing slashes are ignored. |
