@@ -127,6 +127,19 @@ Recommended initial enablement:
 
 This is a starting policy, not a permanent rule. Reassess after benchmarking.
 
+### Terminal agents read their own MCP configuration
+
+Orca's server list reaches agents it launches through its native integration. Terminal-mode agents may read only their own MCP configuration file, which Orca does not write. Devin is the common case: register the server in `~/.config/devin/mcp_config.json` as well, merging alongside any existing entries:
+
+```json
+"orca-decision-api": {
+  "command": "/ABSOLUTE/PATH/TO/node",
+  "args": ["/ABSOLUTE/PATH/TO/Orca-Decision-API/src/server.js"]
+}
+```
+
+Verify with `devin mcp list`. Because the server auto-loads its `.env`, no secret values need copying into agent configuration files. The same pattern applies to other terminal harnesses with their own MCP files; for the Antigravity terminal (`agy`), Orca offers to sync servers into its file the first time a server is enabled for it.
+
 ## 6. Scope workspaces deliberately
 
 Use Orca's per-workspace scoping so the server is enabled only where it is appropriate.
