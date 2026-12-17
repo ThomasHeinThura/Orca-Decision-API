@@ -21,8 +21,8 @@
   "scripts": {
     "start": "node src/server.js",
     "start:webhook": "node src/webhook-server.js",
-    "test": "node --test tests/",
-    "test:watch": "node --test --watch tests/",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:watch": "node --test --watch \"tests/**/*.test.js\"",
     "smoke": "node examples/smoke-test.js"
   },
   "keywords": [

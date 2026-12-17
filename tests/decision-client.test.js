@@ -284,9 +284,17 @@ test("fetch is called with redirects refused and a timeout signal", async () => 
 });
 
 test("a hanging request aborts after timeoutMs and surfaces unavailable", async () => {
+  let abortFired = false;
   const transport = recordingFetch((url, options) => {
     return new Promise((resolvePromise, reject) => {
+      // AbortSignal.timeout's internal timer does not hold the event loop
+      // open on every Node version, so a ref'd watchdog does instead. If the
+      // abort never arrives the watchdog rejects and the abortFired
+      // assertion below fails the test loudly.
+      const watchdog = setTimeout(() => reject(new Error("watchdog: abort never fired")), 2000);
       options.signal.addEventListener("abort", () => {
+        abortFired = true;
+        clearTimeout(watchdog);
         const error = new Error("The operation was aborted");
         error.name = "AbortError";
         reject(error);
@@ -296,6 +304,7 @@ test("a hanging request aborts after timeoutMs and surfaces unavailable", async 
   const client = createDecisionClient(baseConfig({ timeoutMs: 25 }), { fetchImpl: transport.fetchImpl });
   const started = Date.now();
   await assertRejectsInstance(client.consult("state", validQuestions()), DecisionUnavailableError, /request failed/);
+  assert.ok(abortFired, "the timeout signal must abort the request");
   assert.ok(Date.now() - started < 1000, "abort must happen promptly, not hang");
   assert.equal(transport.calls.length, 1);
 });
