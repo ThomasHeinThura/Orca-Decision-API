@@ -48,9 +48,55 @@ jobs:
       - name: Build Docker image
         run: docker build -t orca-decision-api .
 
+      - name: Verify image size and minimal surface
+        run: |
+          set -euo pipefail
+          size=$(docker image inspect -f '{{.Size}}' orca-decision-api)
+          user=$(docker image inspect -f '{{.Config.User}}' orca-decision-api)
+          echo "Image size: ${size} bytes, user: ${user}"
+          test "$size" -lt 100000000
+          test "$user" = "orca"
+          cid=$(docker create orca-decision-api)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          files=$(docker export "$cid" | tar -t | sed 's|^\./||; s|/$||')
+          for forbidden in \
+            bin/sh \
+            bin/ash \
+            bin/bash \
+            bin/busybox \
+            sbin/apk \
+            usr/bin/curl \
+            usr/bin/wget \
+            usr/bin/openssl \
+            usr/bin/ssl_client \
+            usr/bin/npm \
+            usr/bin/esbuild \
+            app/node_modules; do
+            if printf '%s\n' "$files" | grep -Fxq "$forbidden"; then
+              echo "forbidden path present in image: $forbidden" >&2
+              exit 1
+            fi
+          done
+
+      - name: Verify MCP stdio server in hardened container
+        run: |
+          set -euo pipefail
+          out=$(
+            (
+              printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1.0"}}}\n'
+              printf '{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+              printf '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n'
+              sleep 1
+            ) | docker run -i --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges orca-decision-api
+          )
+          printf '%s\n' "$out"
+          printf '%s\n' "$out" | grep -Fq '"orca-decision-api"'
+          printf '%s\n' "$out" | grep -Fq '"consult"'
+
       - name: Start webhook container
         run: |
           docker run --detach --name orca-decision-webhook \
+            --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --publish 127.0.0.1:8642:8642 \
             --env AZURE_ENDPOINT=https://example.invalid \
             --env AZURE_API_KEY=dummy-ci-key \
