@@ -269,6 +269,12 @@ test("buildServer exposes exactly one consult tool over the MCP protocol", async
     assert.equal(tool.inputSchema.properties.state.maxLength, 12000);
     assert.equal(tool.inputSchema.properties.questions.propertyNames.minLength, 1);
     assert.equal(tool.inputSchema.properties.questions.propertyNames.maxLength, 80);
+    assert.deepStrictEqual(tool.annotations, {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
 
     const result = await mcpClient.callTool({ name: "consult", arguments: validInput() });
     assert.equal(result.isError, false);

@@ -109,6 +109,12 @@ export function buildServer(client, logger) {
         state: z.string().min(1).max(12000),
         questions: z.record(z.string().min(1).max(80), questionSchema),
       },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     createConsultHandler(client, logger),
   );
