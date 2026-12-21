@@ -169,7 +169,7 @@ test("GET /v1/status returns the documented shape", async () => {
   assert.equal(res.json.status, "ok");
   assert.equal(res.json.configured, true);
   assert.equal(res.json.deployment, "Decision-1.1");
-  assert.equal(res.json.version, "0.1.0");
+  assert.equal(res.json.version, "0.1.1");
 });
 
 test("GET /v1/status never exposes credentials", async () => {

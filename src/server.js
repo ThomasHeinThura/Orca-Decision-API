@@ -99,7 +99,7 @@ export function createConsultHandler(client, logger) {
  * @returns {McpServer}
  */
 export function buildServer(client, logger) {
-  const server = new McpServer({ name: "orca-decision-api", version: "0.1.0" });
+  const server = new McpServer({ name: "orca-decision-api", version: "0.1.1" });
   server.registerTool(
     "consult",
     {

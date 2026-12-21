@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Added
+
+- Explicit MCP `ToolAnnotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) on the `consult` tool, with protocol-level test assertions over `tools/list`.
+- Automated multi-arch (`linux/amd64`, `linux/arm64`) GitHub Container Registry publishing workflow for `ghcr.io/thomasheinthura/orca-decision-api`.
+- Terminal-agent MCP registration and pull-based Docker usage documentation.
+
+### Changed
+
+- Switched the Docker image to a two-stage Alpine 3.24 to distroless `scratch` build with esbuild-bundled entrypoints (under 100 MB, without shell, package manager, or `node_modules`).
+
+### Security
+
+- Hardened `docker-compose.yml` with `read_only`, `cap_drop: ALL`, `no-new-privileges`, and an exec-form Node healthcheck.
+- Added CI verification for Docker image size (<100 MB), minimal surface, and hardened MCP stdio/webhook container execution.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
@@ -41,5 +58,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Worker completion acceptance is deterministic by design: `worker-completed` always yields `verify-acceptance`, because a probability cannot authorize accepting a self-reported completion claim.
 - CI workflow runs with least-privilege `contents: read` token permissions.
 
-[Unreleased]: https://github.com/ThomasHeinThura/Orca-Decision-API/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ThomasHeinThura/Orca-Decision-API/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ThomasHeinThura/Orca-Decision-API/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ThomasHeinThura/Orca-Decision-API/releases/tag/v0.1.0

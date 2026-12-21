@@ -21,7 +21,7 @@ import { createDecisionClient, DecisionInputError } from "./decision-client.js";
 import { consultInputSchema } from "./validate.js";
 import { classifyEventDeterministic, EVENT_KINDS } from "./event-rules.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const BODY_LIMIT_BYTES = 64 * 1024;
 const EVENT_TEXT_TRUNCATE = 2000;
 const UNAVAILABLE_INSTRUCTION = "Continue using native reasoning. Do not bypass security or approval checks.";
