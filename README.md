@@ -5,6 +5,7 @@ Structured decision intelligence for Orca coding agents, backed by Microsoft Dec
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](package.json)
 [![CI](https://github.com/ThomasHeinThura/Orca-Decision-API/actions/workflows/ci.yml/badge.svg)](https://github.com/ThomasHeinThura/Orca-Decision-API/actions/workflows/ci.yml)
+[![M8ven Score](https://m8ven.ai/badge/mcp/thomasheinthura-orca-decision-api-nuxavs?v=a65dec907231a2df024be29fa5fb1e02)](https://m8ven.ai/mcp/thomasheinthura-orca-decision-api-nuxavs?s=readme)
 
 ## What it does
 
